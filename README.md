@@ -143,6 +143,14 @@ python download_models.py --check-only
 
 ### 3. Khởi chạy dịch vụ
 
+Chỉ trên máy phát triển, chọn môi trường cho phép chạy không có API key (áp dụng cả các lệnh benchmark bên dưới):
+
+```powershell
+$env:OCR_ENVIRONMENT = "development"
+```
+
+Trên Linux / macOS: `export OCR_ENVIRONMENT=development`. Không dùng chế độ này cho dịch vụ public; production phải cấu hình `OCR_API_KEY` giống Backend.
+
 ```bash
 uvicorn app.main:app --host 127.0.0.1 --port 8001
 ```
@@ -153,13 +161,14 @@ Truy cập giao diện kiểm thử tại `http://127.0.0.1:8001/`.
 
 ## Biến môi trường
 
-Toàn bộ biến đọc tại [`app/config.py`](app/config.py) với giá trị mặc định an toàn cho local development:
+Toàn bộ biến đọc tại [`app/config.py`](app/config.py). Mặc định production từ chối khởi động nếu thiếu API key:
 
 | Biến | Mặc định | Mô tả |
 |---|---|---|
 | `OCR_HOST`, `OCR_PORT` | `127.0.0.1`, `8001` | Địa chỉ và cổng lắng nghe |
 | `OCR_DEBUG` | `false` | Chỉ bật `/docs` khi `true` |
-| `OCR_API_KEY` | `""` | Nếu được cấu hình, mọi request `/api/v1/*` (trừ health) bắt buộc khớp header `X-Internal-Api-Key` qua `hmac.compare_digest` |
+| `OCR_ENVIRONMENT` | `production` | `production`/`prod` bắt buộc API key; chỉ `development`/`dev`/`test` cho phép key rỗng; giá trị không hợp lệ bị từ chối |
+| `OCR_API_KEY` | Không có key mặc định | Bắt buộc ở production; mọi request `/api/v1/*` (trừ health và preflight) phải khớp header `X-Internal-Api-Key` qua `hmac.compare_digest` khi đã đặt key |
 | `OCR_ALLOWED_ORIGINS` | `http://localhost:8001,...:5173` | Danh sách origin được phép CORS |
 | `OCR_LANG`, `OCR_USE_GPU` | `vi`, `false` | Ngôn ngữ PaddleOCR & bật/tắt GPU |
 | `FACE_MODEL_DIR`, `FACE_MATCH_THRESHOLD` | `models/face`, `0.363` | Thư mục chứa YuNet/SFace và ngưỡng cosine |

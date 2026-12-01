@@ -1,13 +1,60 @@
 import hmac
+import logging
+import re
+from contextvars import ContextVar
+from time import monotonic
+from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
+from starlette.datastructures import Headers, MutableHeaders
 from app.config import settings
 from app.api.routes import router
 from app.api.face_routes import face_router
 from app.api.liveness_routes import liveness_router
+
+logger = logging.getLogger(__name__)
+request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
+REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+class RequestCorrelationMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        values = Headers(scope=scope).getlist("X-Request-ID")
+        candidate = values[0] if len(values) == 1 else ""
+        request_id = candidate if REQUEST_ID_PATTERN.fullmatch(candidate) else str(uuid4())
+        scope.setdefault("state", {})["request_id"] = request_id
+        token = request_id_context.set(request_id)
+        started = monotonic()
+        status = 500
+
+        async def send_with_request_id(message):
+            nonlocal status
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["X-Request-ID"] = request_id
+                status = message["status"]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_request_id)
+        finally:
+            try:
+                logger.info(
+                    "request_complete requestId=%s route=%s status=%s durationMs=%s",
+                    request_id, getattr(scope.get("route"), "path", "unknown"),
+                    status, round((monotonic() - started) * 1000),
+                )
+            finally:
+                request_id_context.reset(token)
+
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -24,6 +71,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
 PUBLIC_HEALTH_PATHS = {
@@ -59,6 +107,9 @@ async def add_no_cache_headers(request: Request, call_next):
         response.headers["Expires"] = "0"
     return response
 
+# Outermost user middleware also covers authentication's early responses.
+app.add_middleware(RequestCorrelationMiddleware)
+
 # Mount static files & templates
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
@@ -84,10 +135,13 @@ def index(request: Request):
 # Generic safe error handlers
 @app.exception_handler(Exception)
 async def generic_exception_handler(request: Request, exc: Exception):
-    # Log securely without sensitive payload details
+    # ServerErrorMiddleware runs outside user middleware, after context cleanup.
+    request_id = getattr(request.state, "request_id", None) or str(uuid4())
+    logger.error("request_failed requestId=%s exceptionType=%s", request_id, type(exc).__name__)
     return JSONResponse(
         status_code=500,
-        content={"detail": "Đã xảy ra sự cố nội bộ trong quá trình xử lý yêu cầu."}
+        content={"detail": "Đã xảy ra sự cố nội bộ trong quá trình xử lý yêu cầu."},
+        headers={"X-Request-ID": request_id},
     )
 
 if __name__ == "__main__":

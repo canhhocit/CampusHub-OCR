@@ -1,5 +1,6 @@
 import os
-from pydantic import BaseModel
+from typing import Literal
+from pydantic import BaseModel, Field, model_validator
 
 class Settings(BaseModel):
     APP_NAME: str = "CampusHub-OCR"
@@ -7,7 +8,19 @@ class Settings(BaseModel):
     HOST: str = os.getenv("OCR_HOST", "127.0.0.1")
     PORT: int = int(os.getenv("OCR_PORT", "8001"))
     DEBUG: bool = os.getenv("OCR_DEBUG", "false").lower() == "true"
-    OCR_API_KEY: str = os.getenv("OCR_API_KEY", "")
+    OCR_ENVIRONMENT: Literal["production", "prod", "development", "dev", "test"] = Field(
+        default_factory=lambda: os.getenv("OCR_ENVIRONMENT", "production"),
+        validate_default=True,
+    )
+    OCR_API_KEY: str = Field(default_factory=lambda: os.getenv("OCR_API_KEY", ""))
+
+    @model_validator(mode="after")
+    def validate_auth_policy(self):
+        self.OCR_API_KEY = self.OCR_API_KEY.strip()
+        if self.OCR_ENVIRONMENT in {"production", "prod"} and not self.OCR_API_KEY:
+            raise ValueError("OCR_API_KEY must be nonblank in production")
+        return self
+
     ALLOWED_ORIGINS: list[str] = [
         o.strip()
         for o in os.getenv(

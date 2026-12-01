@@ -1,9 +1,13 @@
 import io
+import os
 import cv2
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+
+os.environ.setdefault("OCR_ENVIRONMENT", "test")
+
 from app.main import app
 from app.services.ocr_engine import MockOCREngine, set_ocr_engine, BaseOCREngine, get_ocr_engine
 from app.services.face_verifier import (

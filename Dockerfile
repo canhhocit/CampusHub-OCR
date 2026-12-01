@@ -4,6 +4,7 @@ FROM python:3.11-slim
 # Thiết lập biến môi trường chuẩn
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    OCR_ENVIRONMENT=production \
     PORT=7860 \
     HOME=/home/user \
     PATH=/home/user/.local/bin:$PATH
