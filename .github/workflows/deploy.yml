@@ -1,0 +1,39 @@
+name: Deploy OCR
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'requirements.txt'
+      - 'Dockerfile'
+
+concurrency:
+  group: deploy-ocr
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy on Server
+    runs-on: [self-hosted, linux, x64]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Pull latest code
+        run: |
+          cd /opt/campushub
+          git -C CampusHub-OCR pull origin main
+
+      - name: Build & restart OCR
+        run: |
+          cd /opt/campushub
+          docker compose build --no-cache ocr
+          docker compose up -d ocr
+
+      - name: Health check
+        run: |
+          sleep 10
+          curl -sf http://localhost:8000/api/v1/health | grep -i ok
+          echo "OCR healthy"
