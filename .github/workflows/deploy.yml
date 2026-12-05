@@ -1,12 +1,12 @@
 name: Deploy OCR
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CampusHub OCR CI"]
+    types:
+      - completed
     branches: [main]
-    paths:
-      - 'app/**'
-      - 'requirements.txt'
-      - 'Dockerfile'
+  workflow_dispatch:
 
 concurrency:
   group: deploy-ocr
@@ -15,25 +15,35 @@ concurrency:
 jobs:
   deploy:
     name: Build & Deploy on Server
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: [self-hosted, linux, x64]
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Pull latest code
         run: |
           cd /opt/campushub
-          git -C CampusHub-OCR pull origin main
+          git -C CampusHub-OCR fetch origin main
+          git -C CampusHub-OCR checkout -f main
+          git -C CampusHub-OCR reset --hard origin/main
 
       - name: Build & restart OCR
         run: |
           cd /opt/campushub
-          docker compose build --no-cache ocr
+          docker compose build ocr
           docker compose up -d ocr
 
       - name: Health check
         run: |
-          sleep 10
-          curl -sf http://localhost:8000/api/v1/health | grep -i ok
-          echo "OCR healthy"
+          cd /opt/campushub
+          for i in $(seq 1 24); do
+            if docker compose exec -T ocr curl -sf http://localhost:7860/api/v1/health | grep -qi "ok"; then
+              echo "OCR healthy"
+              exit 0
+            fi
+            echo "Waiting for OCR... ($i/24)"
+            sleep 5
+          done
+          docker compose logs --tail=50 ocr
+          exit 1
