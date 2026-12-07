@@ -13,14 +13,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # ============================================================================
+  # Active target: Nodaroo Cloud VPS (Native Python 3.11 venv + Supervisord)
+  # ============================================================================
   deploy:
-    name: Build & Deploy on Server
+    name: Build & Deploy on Nodaroo VPS
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       !contains(github.event.workflow_run.head_commit.message, '[skip cd]'))
-    runs-on: [self-hosted, linux, x64]
+    runs-on: [self-hosted, linux, x64, nodaroo]
 
     steps:
       - name: Pull latest code
@@ -30,22 +33,58 @@ jobs:
           git -C CampusHub-OCR checkout -f main
           git -C CampusHub-OCR reset --hard origin/main
 
-      - name: Build & restart OCR
+      - name: Sync dependencies & restart OCR
         run: |
-          cd /opt/campushub
-          docker compose build ocr
-          docker compose up -d ocr
+          cd /opt/campushub/CampusHub-OCR
+          uv pip install --python .venv/bin/python -r requirements.txt
+          .venv/bin/python download_models.py
+          supervisorctl restart campushub-ocr
 
       - name: Health check
         run: |
-          cd /opt/campushub
           for i in $(seq 1 24); do
-            if docker compose exec -T ocr curl -sf http://localhost:7860/api/v1/health | grep -qi "ok"; then
-              echo "OCR healthy"
+            if curl -sf http://127.0.0.1:7860/api/v1/health | grep -qi "ok"; then
+              echo "OCR healthy on :7860"
               exit 0
             fi
             echo "Waiting for OCR... ($i/24)"
             sleep 5
           done
-          docker compose logs --tail=50 ocr
+          tail -n 50 /var/log/campushub/ocr.err.log /var/log/campushub/ocr.out.log
           exit 1
+
+  # ============================================================================
+  # Backup target: VirtualBox Ubuntu VM (Docker Compose) — tạm comment lại
+  # Để chuyển lại VirtualBox: comment job `deploy` ở trên và bỏ comment khối dưới
+  # ============================================================================
+  # deploy-virtualbox:
+  #   name: Build & Deploy on VirtualBox Server
+  #   if: >-
+  #     github.event_name == 'workflow_dispatch' ||
+  #     (github.event.workflow_run.conclusion == 'success' &&
+  #     github.event.workflow_run.event == 'push' &&
+  #     !contains(github.event.workflow_run.head_commit.message, '[skip cd]'))
+  #   runs-on: [self-hosted, linux, x64]
+  #   steps:
+  #     - name: Pull latest code
+  #       run: |
+  #         cd /opt/campushub
+  #         git -C CampusHub-OCR fetch origin main
+  #         git -C CampusHub-OCR checkout -f main
+  #         git -C CampusHub-OCR reset --hard origin/main
+  #     - name: Build & restart OCR
+  #       run: |
+  #         cd /opt/campushub
+  #         docker compose build ocr
+  #         docker compose up -d ocr
+  #     - name: Health check
+  #       run: |
+  #         cd /opt/campushub
+  #         for i in $(seq 1 24); do
+  #           if docker compose exec -T ocr curl -sf http://localhost:7860/api/v1/health | grep -qi "ok"; then
+  #             exit 0
+  #           fi
+  #           sleep 5
+  #         done
+  #         docker compose logs --tail=50 ocr
+  #         exit 1
