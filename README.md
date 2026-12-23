@@ -76,7 +76,18 @@ flowchart TB
 
 ---
 
-## 4. CI/CD & Deployment Architecture
+## 4. Verification and deployment
+
+Run the same checks as CI from the repository root after installing `requirements.txt` in a Python 3.11 environment.
+
+```sh
+python -m compileall -q app tests
+python -m pytest -q --ignore=tests/test_real_models_smoke.py
+```
+
+The real-model smoke suite is separate. For [Compose deployments](https://github.com/canhhocit/CampusHub-Deployment), use `http://ocr:7860` from the backend container and share `OCR_API_KEY` through the deployment environment. Check service readiness with `docker compose exec ocr curl -fsS http://localhost:7860/api/v1/health` from the deployment directory.
+
+A push to main can deploy after CI succeeds. Use `[skip cd]` in the head commit message for a CI-only push. Manual deployment is restricted to main.
 
 ```mermaid
 flowchart LR
