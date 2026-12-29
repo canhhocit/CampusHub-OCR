@@ -28,9 +28,10 @@ def health_check():
 
 @router.post("/ocr", response_model=OCRResponse)
 async def process_ocr(
+    request: Request,
     file: UploadFile = File(..., description="Tệp ảnh CCCD định dạng JPG, JPEG hoặc PNG"),
     side: CardSide = Form(default=CardSide.AUTO, description="Mặt thẻ (FRONT, BACK hoặc AUTO)"),
-    preprocess: bool = Form(default=True, description="Kích hoạt tiền xử lý hình ảnh tối ưu OCR"),
+    preprocess: bool = Form(default=True, description="Tiền xử lý ảnh trước OCR, mặc định bật"),
 ):
     start_time = time.perf_counter()
     warnings: list[str] = []
@@ -61,7 +62,10 @@ async def process_ocr(
 
     # 3. Optional image preprocessing
     try:
-        processed_img = ImageProcessor.preprocess_for_ocr(image) if preprocess else image
+        # A missing non-nullable bool in multipart forms can be treated as an
+        # unchecked checkbox. Only an explicit false should opt out.
+        enabled = preprocess or "preprocess" not in await request.form()
+        processed_img = ImageProcessor.preprocess_for_ocr(image) if enabled else image
     except Exception:
         processed_img = image
         warnings.append("Tiền xử lý ảnh thất bại, hệ thống sử dụng ảnh gốc để nhận dạng.")
@@ -89,6 +93,10 @@ async def process_ocr(
             if not id_f or id_f.status in (FieldStatus.MISSING, FieldStatus.INVALID):
                 msg = id_f.validation_message if (id_f and id_f.validation_message) else "Không phát hiện được số CCCD (12 chữ số). Ảnh có thể bị mờ, chói lóa hoặc bị che khuất."
                 warnings.append(msg)
+            unreadable = [label for key, label in (("fullName", "họ tên"), ("dateOfBirth", "ngày sinh"))
+                          if key not in fields or not fields[key].value]
+            if unreadable:
+                warnings.append(f"Chưa đọc được {', '.join(unreadable)}. Hãy chụp lại thẻ rõ nét, đủ sáng.")
         else:
             issue_d = fields.get("issueDate") or fields.get("issue_date")
             if not issue_d or issue_d.status in (FieldStatus.MISSING, FieldStatus.INVALID):

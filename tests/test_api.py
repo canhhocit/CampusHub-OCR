@@ -1,6 +1,27 @@
 import io
+import pytest
+from app.services.image_processor import ImageProcessor
 from app.schemas.ocr import RawDetection
 from tests.conftest import create_valid_image_bytes
+
+
+@pytest.mark.parametrize("option, expected", [(None, 1), ("true", 1), ("false", 0)])
+def test_preprocess_defaults_on_and_respects_opt_out(client, mock_ocr, monkeypatch, option, expected):
+    calls = []
+    def record(image):
+        calls.append(image.shape)
+        return image
+    monkeypatch.setattr(ImageProcessor, "preprocess_for_ocr", staticmethod(record))
+    mock_ocr.set_preset_detections([RawDetection(text="Số: 001098012345", confidence=.98)])
+    form = {"side": "FRONT"}
+    if option is not None:
+        form["preprocess"] = option
+    response = client.post("/api/v1/ocr", data=form, files={
+        "file": ("image.jpg", create_valid_image_bytes(width=800, height=500), "image/jpeg")
+    })
+    assert response.status_code == 200
+    assert len(calls) == expected
+    assert any("chụp lại" in message for message in response.json()["warnings"])
 
 def test_health_endpoint(client):
     response = client.get("/api/v1/health")

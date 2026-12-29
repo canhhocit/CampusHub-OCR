@@ -41,5 +41,8 @@ jobs:
       - name: Syntax Check
         run: python -m compileall -q app tests
 
-      - name: Run Unit & API Tests
-        run: pytest -q --ignore=tests/test_real_models_smoke.py
+      - name: Verify ONNX checksums and inference
+        run: python download_models.py
+
+      - name: Run unit, API and real model tests
+        run: python -m pytest -q

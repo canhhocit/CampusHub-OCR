@@ -1,6 +1,7 @@
 import hmac
 import logging
 import re
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from time import monotonic
 from uuid import uuid4
@@ -14,6 +15,7 @@ from app.config import settings
 from app.api.routes import router
 from app.api.face_routes import face_router
 from app.api.liveness_routes import liveness_router
+from app.services.ocr_engine import get_ocr_engine
 
 logger = logging.getLogger(__name__)
 request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
@@ -56,7 +58,17 @@ class RequestCorrelationMiddleware:
                 request_id_context.reset(token)
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Do not report readiness before the production worker can run inference.
+    if settings.OCR_ENVIRONMENT in {"production", "prod"}:
+        import numpy as np
+        get_ocr_engine().detect_and_recognize(np.full((128, 256, 3), 255, dtype=np.uint8))
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description="Dịch vụ thử nghiệm độc lập OCR nhận dạng Căn cước công dân Việt Nam (CCCD)",

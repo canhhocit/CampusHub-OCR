@@ -94,18 +94,19 @@ class ImageProcessor:
             if image is None or image.size == 0:
                 return image
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
+            # Estimate orientation on a bounded thumbnail. Rotate the original once.
+            if max(gray.shape) > 1600:
+                ratio = 1600 / max(gray.shape)
+                gray = cv2.resize(gray, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA)
             blur = cv2.GaussianBlur(gray, (5, 5), 0)
             _, thresh = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
             
-            coords = np.column_stack(np.where(thresh > 0))
-            if coords.shape[0] < 50:
+            coords = cv2.findNonZero(thresh)
+            if coords is None or len(coords) < 50:
                 return image
 
-            angle = cv2.minAreaRect(coords)[-1]
-            if angle < -45:
-                angle = -(90 + angle)
-            else:
-                angle = -angle
+            # OpenCV returns (x,y) and may choose either perpendicular rectangle edge.
+            angle = (cv2.minAreaRect(coords)[-1] + 45) % 90 - 45
 
             # Safe rotation guard: skip small noise (<0.7 deg) or extreme angles (>max_angle)
             if abs(angle) < 0.7 or abs(angle) > max_angle:
@@ -169,7 +170,13 @@ class ImageProcessor:
         1. Auto-deskew hand-held angle tilt (if enabled and within safe angle bounds).
         2. Proportional upscale for small images (w < 800) and smooth downscale for huge images (w > 2500).
         """
-        processed = image.copy()
+        # Avoid amplifying sensor noise on nearly blank frames. Only stretch
+        # genuinely underexposed images with an appreciable intensity range.
+        processed = image
+        if image.dtype == np.uint8 and image.size:
+            high = int(image.max())
+            if high < 128 and high - int(image.min()) >= 40:
+                processed = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX)
         
         # 1. Deskew
         if deskew:

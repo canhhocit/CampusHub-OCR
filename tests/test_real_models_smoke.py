@@ -13,6 +13,7 @@ Validates that:
 """
 
 import os
+from pathlib import Path
 import pytest
 import numpy as np
 import cv2
@@ -43,6 +44,27 @@ def test_ocr_health_endpoint(test_client):
     assert data["device"] == "CPU"
 
 
+def test_specimen_front_with_real_paddleocr(test_client):
+    image = Path(__file__).parent / "fixtures/images/specimen_cccd_front.png"
+    response = test_client.post("/api/v1/ocr", data={"side": "FRONT"},
+                                files={"file": ("sample.png", image.read_bytes(), "image/png")})
+    assert response.status_code == 200
+    fields = response.json()["fields"]
+    assert fields["idNumber"]["value"] == "001098012345"
+    assert fields["dateOfBirth"]["value"] == "12/03/1998"
+    assert fields["expiryDate"]["value"] == "12/03/2038"
+
+
+def test_worker_does_not_start_with_missing_ocr(monkeypatch):
+    monkeypatch.setattr(settings, "OCR_ENVIRONMENT", "production")
+    def unavailable():
+        raise RuntimeError("OCR unavailable")
+    monkeypatch.setattr("app.main.get_ocr_engine", unavailable)
+    with pytest.raises(RuntimeError, match="OCR unavailable"):
+        with TestClient(app):
+            pytest.fail("Worker should not accept requests")
+
+
 def test_face_health_endpoint_with_real_models(test_client):
     """GET /api/v1/face/health reports YuNet & SFace models loaded."""
     resp = test_client.get("/api/v1/face/health")
@@ -60,9 +82,9 @@ def test_liveness_health_endpoint_with_real_models(test_client):
     resp = test_client.get("/api/v1/liveness/health")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["status"] in ("ok", "degraded")
-    assert "active_liveness_ready" in data
-    assert "passive_anti_spoofing_ready" in data
+    assert data["status"] == "ok"
+    assert data["active_liveness_ready"] is True
+    assert data["passive_anti_spoofing_ready"] is True
     assert "fail_closed" in data
     assert data["fail_closed"] is True
     assert "thresholds" in data

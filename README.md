@@ -71,7 +71,7 @@ flowchart TB
 | **Passive Anti-Spoofing (PAD)** | MiniFASNetV2 (`2.7`) + MiniFASNetV1SE (`4.0`) | Dual-scale ONNX ensemble classifying `LIVE` / `SPOOF` / `UNCERTAIN` / `ERROR` |
 | **Face Recognition** | SFace (`2021dec` ONNX) | 128-D normalized embedding compared via Cosine Similarity |
 
-- **Build-Time Model Baking:** `download_models.py` runs during `docker build` to fetch all 4 ONNX models and verify SHA-256 checksums, ensuring zero runtime external downloads and deterministic container startup.
+- **Offline inference.** Docker prepares the Vietnamese PaddleOCR detector, angle classifier and recognizer during the build and runs a prediction without network access. `download_models.py` verifies the four ONNX models against their SHA-256 checksums. A production worker runs an OCR warm-up before accepting requests.
 - **Resource Containment:** Runs as non-root `uid 1000` inside `python:3.11-slim` with a `1g` Docker memory limit in production Compose.
 
 ---
@@ -82,10 +82,11 @@ Run the same checks as CI from the repository root after installing `requirement
 
 ```sh
 python -m compileall -q app tests
-python -m pytest -q --ignore=tests/test_real_models_smoke.py
+python download_models.py
+python -m pytest -q
 ```
 
-The real-model smoke suite is separate. For [Compose deployments](https://github.com/canhhocit/CampusHub-Deployment), use `http://ocr:7860` from the backend container and share `OCR_API_KEY` through the deployment environment. Check service readiness with `docker compose exec ocr curl -fsS http://localhost:7860/api/v1/health` from the deployment directory.
+The first local run needs network access to cache the models. The suite reads a synthetic card and checks its number, birth date and expiry date. It does not measure recognition accuracy on real documents. For [Compose deployments](https://github.com/canhhocit/CampusHub-Deployment), use `http://ocr:7860` from the backend container and share `OCR_API_KEY` through the deployment environment. Check service readiness with `docker compose exec ocr curl -fsS http://localhost:7860/api/v1/health` from the deployment directory.
 
 A push to main can deploy after CI succeeds. Use `[skip cd]` in the head commit message for a CI-only push. Manual deployment is restricted to main.
 

@@ -9,3 +9,20 @@ htmlcov/
 scratch/
 tests/
 evaluate*.py
+
+# Local credentials and generated files
+.env
+.env.*
+.agents/
+.codex/
+uploads/
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+/keys/
+*.log
+/scratch/
+/models/**/*.pt

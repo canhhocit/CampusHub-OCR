@@ -27,6 +27,11 @@ WORKDIR $HOME/app
 COPY --chown=user:user requirements.txt .
 RUN pip install --no-cache-dir --user -r requirements.txt
 
+# The runtime network is internal. Fetch all three Vietnamese OCR models
+# during the build and verify that the packaged weights work offline.
+RUN python -c "import cv2; from paddleocr import PaddleOCR; PaddleOCR(lang='vi', use_angle_cls=True, use_gpu=False, show_log=False)"
+RUN --network=none python -c "import cv2, numpy as np; from paddleocr import PaddleOCR; PaddleOCR(lang='vi', use_angle_cls=True, use_gpu=False, show_log=False).ocr(np.full((128, 256, 3), 255, dtype=np.uint8), cls=True)"
+
 # Sao chép toàn bộ mã nguồn
 COPY --chown=user:user . .
 

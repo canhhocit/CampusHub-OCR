@@ -1,6 +1,28 @@
 import pytest
+import cv2
+import numpy as np
 from app.services.image_processor import ImageProcessor, ImageValidationError
 from tests.conftest import create_valid_image_bytes, create_corrupt_image_bytes
+
+
+def test_dark_frame_stretch_avoids_amplifying_near_blank_input():
+    low = np.full((400, 900, 3), 80, dtype=np.uint8)
+    low[100:130] = 10
+    source = low.copy()
+    fixed = ImageProcessor.preprocess_for_ocr(low, deskew=False)
+    assert fixed.min() == 0 and fixed.max() == 255
+    assert np.array_equal(low, source)
+    noise = low // 8
+    assert np.array_equal(ImageProcessor.preprocess_for_ocr(noise, deskew=False), noise)
+
+@pytest.mark.parametrize("degrees", [-12, 12])
+def test_deskew_both_directions(degrees):
+    image = np.full((480, 800), 255, dtype=np.uint8)
+    cv2.rectangle(image, (130, 180), (670, 300), 0, -1)
+    tilted = cv2.warpAffine(image, cv2.getRotationMatrix2D((400,240),degrees,1),
+                            (800,480), borderValue=255)
+    fixed = ImageProcessor.deskew_image(tilted)
+    assert np.mean((fixed < 128) != (image < 128)) < 0.005
 
 def test_empty_image_bytes():
     with pytest.raises(ImageValidationError) as exc_info:

@@ -70,3 +70,18 @@ models/**/*.onnx
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Local credentials and generated files
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+/keys/
+*.log
+/scratch/
+/models/**/*.pt
