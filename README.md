@@ -10,6 +10,12 @@
 
 **CampusHub Ecosystem:** [CampusHub-Frontend](https://github.com/canhhocit/CampusHub-Frontend) · [CampusHub-Backend](https://github.com/canhhocit/CampusHub-Backend) · **CampusHub-OCR**
 
+![ImageProcessor → PaddleOCR → CCCDExtractor](docs/media/flow.svg)
+
+The diagram follows a card image through the OCR endpoint. Liveness and face comparison use separate endpoints. The linked video shows the web locker simulator only.
+
+[Download web locker demo · WebM · 12 s](https://github.com/canhhocit/CampusHub-Frontend/raw/refs/heads/main/docs/media/locker.webm)
+
 ---
 
 ## 1. System Context & Security Boundary

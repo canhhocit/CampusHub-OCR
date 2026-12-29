@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 276" width="1080" height="276" font-family="Segoe UI, Arial, sans-serif">
+<title>ID card extraction  /  CPU</title>
+<rect width="1080" height="276" rx="20" fill="#103931"/>
+<text x="34" y="54" fill="#f7faf3" font-size="29" font-weight="700">ID card extraction  /  CPU</text>
+<text x="1046" y="52" text-anchor="end" fill="#9de2c1" font-size="19" font-weight="600">CampusHub  /  OCR</text>
+<g transform="translate(32 82)">
+<rect width="316" height="164" rx="13" fill="#f5f6ee"/>
+<path transform="translate(22 20)" d="M2 11V3H10M22 3H30V11M30 21V29H22M10 29H2V21M2 16H30" fill="none" stroke="#08654e" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3"/>
+<text x="290" y="42" text-anchor="end" font-weight="600" font-size="18" fill="#53746a">01</text>
+<text x="22" y="94" font-size="25" font-weight="700" fill="#113c33">ImageProcessor</text>
+<text x="22" y="131" font-size="20" fill="#33574f">Normalize the image</text>
+<path d="M323 82h19m-7 -7 7 7-7 7" stroke="#ffd180" stroke-width="3" fill="none"/>
+</g>
+<g transform="translate(382 82)">
+<rect width="316" height="164" rx="13" fill="#f5f6ee"/>
+<path transform="translate(22 20)" d="M3 6H29M3 13H22M3 20H29M3 27H18" fill="none" stroke="#08654e" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3"/>
+<text x="290" y="42" text-anchor="end" font-weight="600" font-size="18" fill="#53746a">02</text>
+<text x="22" y="94" font-size="25" font-weight="700" fill="#113c33">PaddleOCR</text>
+<text x="22" y="131" font-size="20" fill="#33574f">Read text regions</text>
+<path d="M323 82h19m-7 -7 7 7-7 7" stroke="#ffd180" stroke-width="3" fill="none"/>
+</g>
+<g transform="translate(732 82)">
+<rect width="316" height="164" rx="13" fill="#f5f6ee"/>
+<path transform="translate(22 20)" d="M1 5H31V27H1ZM6 12H13V20H6ZM18 13H26M18 19H24" fill="none" stroke="#08654e" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3"/>
+<text x="290" y="42" text-anchor="end" font-weight="600" font-size="18" fill="#53746a">03</text>
+<text x="22" y="94" font-size="25" font-weight="700" fill="#113c33">CCCDExtractor</text>
+<text x="22" y="131" font-size="20" fill="#33574f">Parse card fields</text>
+</g>
+</svg>
