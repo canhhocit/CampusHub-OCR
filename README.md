@@ -12,9 +12,9 @@
 
 ![ImageProcessor → PaddleOCR → CCCDExtractor](docs/media/flow.svg)
 
-The diagram follows a card image through the OCR endpoint. Liveness and face comparison use separate endpoints. The linked video shows the web locker simulator only.
+The diagram follows a card image through the OCR endpoint. Liveness and face comparison use separate endpoints. The animation below shows the web locker simulator, which runs independently of OCR.
 
-[Download web locker demo · WebM · 12 s](https://github.com/canhhocit/CampusHub-Frontend/raw/refs/heads/main/docs/media/locker.webm)
+![Web simulator · Select B03, enter the sample PIN, deposit a parcel and close the door](https://raw.githubusercontent.com/canhhocit/CampusHub-Frontend/main/docs/media/locker.gif)
 
 ---
 
